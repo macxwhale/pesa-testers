@@ -31,13 +31,17 @@ def main(path):
     newest = max(s["date"] for s in sms)
     target = (time.time() - 3600) * 1000
     days = int((target - newest) // 86_400_000)
+    # `content` splits a binding on every colon ("18:56", "Ref:"): \\: keeps one in the value.
+    # It prints [ERROR] and still exits 0, so check the output, not the exit code.
+    q = lambda v: shlex.quote(v.replace(":", "\\:"))
     ok = 0
     for s in sms:
         body = shift_body(s["body"], days)
         cmd = ("content insert --uri content://sms/inbox"
-               f" --bind address:s:{shlex.quote(s['address'])} --bind body:s:{shlex.quote(body)}"
+               f" --bind address:s:{q(s['address'])} --bind body:s:{q(body)}"
                f" --bind date:l:{s['date'] + days * 86_400_000} --bind read:i:1")
-        ok += subprocess.run(["adb", "shell", cmd], capture_output=True).returncode == 0
+        r = subprocess.run(["adb", "shell", cmd], capture_output=True, text=True)
+        ok += r.returncode == 0 and "ERROR" not in r.stdout + r.stderr
     n = subprocess.run(["adb", "shell", "content query --uri content://sms/inbox --projection _id"],
                        capture_output=True, text=True).stdout.count("Row:")
     print(f"Seeded {ok}/{len(sms)} SMS, moved {days} days; inbox now holds {n}")
