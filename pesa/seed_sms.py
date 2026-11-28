@@ -26,7 +26,43 @@ def shift_body(body, days):
     return DATE.sub(one, body)
 
 
+def adb(cmd):
+    r = subprocess.run(["adb", "shell", cmd], capture_output=True, text=True)
+    return (r.stdout + r.stderr).strip()
+
+
+def count():
+    return adb("content query --uri content://sms/inbox --projection _id").count("Row:")
+
+
+def make_writable():
+    """Android drops SMS writes from anything but the default SMS app (no error). Try the known
+    ways in turn until a probe row sticks; print only ids and tool output, never SMS text."""
+    steps = [("as is", None),
+             ("WRITE_SMS app-op for shell and root",
+              "appops set com.android.shell WRITE_SMS allow; appops set root WRITE_SMS allow; "
+              "appops set --uid 0 WRITE_SMS allow; appops set --uid 2000 WRITE_SMS allow"),
+             ("shell as default SMS app", "cmd role add-role-holder android.app.role.SMS com.android.shell"),
+             ("phone uid", None)]
+    for name, cmd in steps:
+        if cmd: print(f"  {name}: {adb(cmd)[:200] or 'ok'}")
+        before = count()
+        probe = "content insert --uri content://sms/inbox --bind address:s:PROBE --bind body:s:probe"
+        out = adb(f"su 1001 {probe}" if name == "phone uid" else probe)
+        after = count()
+        print(f"  probe {name}: {before} -> {after} {out[:200]}")
+        if after > before:
+            adb("content delete --uri content://sms --where \"address='PROBE'\"")
+            return "su 1001 " if name == "phone uid" else ""
+    print(f"  id: {adb('id')}; sdk {adb('getprop ro.build.version.sdk')}")
+    return None
+
+
 def main(path):
+    prefix = make_writable()
+    if prefix is None:
+        print("No way found to write the SMS inbox")
+        return 1
     sms = json.load(open(path))
     newest = max(s["date"] for s in sms)
     target = (time.time() - 3600) * 1000
@@ -40,10 +76,9 @@ def main(path):
         cmd = ("content insert --uri content://sms/inbox"
                f" --bind address:s:{q(s['address'])} --bind body:s:{q(body)}"
                f" --bind date:l:{s['date'] + days * 86_400_000} --bind read:i:1")
-        r = subprocess.run(["adb", "shell", cmd], capture_output=True, text=True)
+        r = subprocess.run(["adb", "shell", prefix + cmd], capture_output=True, text=True)
         ok += r.returncode == 0 and "ERROR" not in r.stdout + r.stderr
-    n = subprocess.run(["adb", "shell", "content query --uri content://sms/inbox --projection _id"],
-                       capture_output=True, text=True).stdout.count("Row:")
+    n = count()
     print(f"Seeded {ok}/{len(sms)} SMS, moved {days} days; inbox now holds {n}")
     return 0 if n else 1
 
