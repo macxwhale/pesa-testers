@@ -39,7 +39,7 @@ PARTY = re.compile(r"(?:(?<=\bto )|(?<=\bfrom )|(?<=\bDear ))([A-Za-z][A-Za-z'.&
 WORD = re.compile(r"(?<![A-Za-z0-9])[A-Za-z][A-Za-z'&-]*(?![A-Za-z0-9])")
 EMAIL = re.compile(r"\S+@\S+\.\w+")
 # Kept as they are: dates, times, amounts ("1,896.27", "100.00", "Ksh1,000").
-KEEP = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|\d{1,2}:\d{2}(?::\d{2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}")
+KEEP = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,2}-\d{1,2}-\d{2,4}|\d{1,2}/\d{1,2}/\d{2,4}|\d{1,2}:\d{2}(?::\d{2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}")
 TOKEN = re.compile(r"[A-Za-z0-9]*\d[A-Za-z0-9]*")
 CURRENCY = re.compile(r"^(KES|KSHS?|TZS|TSH|USD|UGX)(\d+)$", re.I)
 
@@ -154,6 +154,7 @@ def demo():
     s2 = m.body("Ksh290.00 sent to Dennis  lusweti 0745164258 on 8/6/26 at 9:21 AM.")
     assert "lusweti" not in s2 and "Dennis" not in s2, s2
     assert "2026-06-01 03:09:17" in m.body("from X Y - 126****898 at 2026-06-01 03:09:17 PM via KCB.")
+    assert "on 23-06-2026 at 17:03" in m.body("YZLZ03VKP7 on 23-06-2026 at 17:03"), "dashed dates kept"
     assert m.body("UGCMQAZ1V7 x").split()[0] == s.split()[0], "same ref, same replacement"
     s = m.body("Dear Maxwell, KES 10000.00 was transferred from Acc. ending with 0100 to Acc. ending with 3647")
     assert "Maxwell" not in s and "0100" not in s and "3647" not in s and "10000.00" in s, s

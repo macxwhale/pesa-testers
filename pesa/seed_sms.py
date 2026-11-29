@@ -7,7 +7,7 @@ Usage (CI, after `adb root`): python3 pesa/seed_sms.py sms.json   |   self-test:
 import json, re, shlex, subprocess, sys, time
 from datetime import datetime, timedelta
 
-DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})/(\d{1,2})/(\d{2,4})\b")
+DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})([/-])(\d{1,2})\5(\d{2,4})\b")
 
 
 def shift_body(body, days):
@@ -16,11 +16,11 @@ def shift_body(body, days):
             if m[1]:
                 d = datetime(int(m[1]), int(m[2]), int(m[3])) + timedelta(days=days)
                 return d.strftime("%Y-%m-%d")
-            dd, mm, yy = m[4], m[5], m[6]
+            dd, sep, mm, yy = m[4], m[5], m[6], m[7]
             d = datetime(int(yy) + (2000 if len(yy) == 2 else 0), int(mm), int(dd)) + timedelta(days=days)
             pad = lambda v, s: f"{v:02d}" if len(s) == 2 else str(v)  # "4/6/26" stays unpadded
             y = f"{d.year % 100:02d}" if len(yy) == 2 else str(d.year)
-            return f"{pad(d.day, dd)}/{pad(d.month, mm)}/{y}"
+            return f"{pad(d.day, dd)}{sep}{pad(d.month, mm)}{sep}{y}"
         except ValueError:
             return m[0]
     return DATE.sub(one, body)
@@ -86,6 +86,7 @@ def main(path):
 def demo():
     assert shift_body("on 4/6/26 at 9:07 AM due on 14/07/26", 30) == "on 4/7/26 at 9:07 AM due on 13/08/26"
     assert shift_body("at 2026-06-01 03:09:17 PM on 23/06/2026", 1) == "at 2026-06-02 03:09:17 PM on 24/06/2026"
+    assert shift_body("on 23-06-2026 at 17:03", 1) == "on 24-06-2026 at 17:03"
     print("ok")
 
 
